@@ -24,7 +24,7 @@ import torchvision
 
 from trainmanifold.models import ARCHS, n_params
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.environ.get("TM_ROOT", os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # TM_ROOT: write somewhere else
 DATA = os.environ.get("TM_DATA", os.path.expanduser("~/.cache/repro-training-manifold"))
 MEAN, STD = (0.4914, 0.4822, 0.4465), (0.2470, 0.2435, 0.2616)
 N_TRAIN, N_PROBE, BATCH, EPOCHS, N_CKPT = 10_000, 2_000, 200, 30, 32

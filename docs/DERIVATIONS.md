@@ -87,7 +87,7 @@ $\sum_k k^{-4}=\pi^4/90$,
 $$\text{explained stress}(3)=1-\sqrt{1-\frac{1+2^{-4}+3^{-4}}{\pi^4/90}}=0.917 .$$
 
 A simulated 200-step walk in 20,000 dimensions gave 0.9166 (command recorded in `REPORT.md`,
-section 3.3). So any one smooth trajectory scores high on its own; the informative question is
+section 6). So any one smooth trajectory scores high on its own; the informative question is
 what happens when many trajectories are embedded together (control C-a3).
 
 ## 5. Adding a point to an existing embedding [9], and a sign

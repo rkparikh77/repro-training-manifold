@@ -75,3 +75,40 @@ the real ES3, claim 1 is reported as reproduced numerically but explained by a s
 `scripts/analyze.py` computes every number above from the saved probe logits and writes
 `results/summary.json`; `scripts/plot.py` draws the figures from `results/`. The thresholds above
 were chosen before training and are applied as written.
+
+## Outcome (added 2026-12-07, after training and analysis; nothing above was changed)
+
+Numbers from `results/summary.json`. Train probe unless stated.
+
+| # | Result | Outcome |
+|---|---|---|
+| H1 | ES3 = 0.574, 95% CI [0.546, 0.715] | **partial** (between 0.50 and 0.70); my guess of 0.80 to 0.92 was wrong |
+| H1b | test probe 0.521 [0.508, 0.647]; lower than train | **partial** (below 0.60, above 0.40); ordering correct |
+| H2a | between-architecture distance 0.200, distance to geodesic 0.198, ratio 1.01 [0.97, 1.06] | **refuted** |
+| H2b | held-out / in-fit: MLP 0.44 / 0.47, AllCNN 0.46 / 0.49, ResNet 0.64 / 0.20, ViT 0.26 / 0.29 | **refuted** by the threshold (ViT below 0.3), although leaving an architecture out costs only about 0.03 |
+| H2c | joint 0.574, mean per-architecture 0.765, gap 0.19 | **neither** confirmed (within 0.10) nor refuted (more than 0.25) |
+| H3 | seed 0.118 < optimiser 0.131 < architecture 0.200; architecture / seed 1.69 [1.61, 1.76] | **confirmed** |
+| H4 | 87.6% non-decreasing (predicted 90%); trained runs end at progress 0.956 or more; start within 0.046 of ignorance | **partial**: monotonicity just missed, the other two parts confirmed |
+| C-a1 | 0.747 | expectation (below 0.10) **wrong** |
+| C-a2 | 0.740, above the real value | expectation (below the real value) **wrong** |
+| C-a3 | 0.357 | expectation (below 0.25) **wrong** |
+| C-b | 0.688 | correct |
+| C-c | 0.575 and 0.573, r = 0.9995 | correct |
+| S-N | N = 300: 0.571 to 0.580; N = 1000: 0.569 to 0.579; full 0.574 | correct |
+| S-D | symmetrised KL 0.490 (correct); joint Hellinger 0.137 (predicted below 0.10: wrong); Euclidean 0.786 (correct) | mixed |
+| S-m | single seeds 0.678 to 0.740 | correct |
+
+Failure rules as written: the real ES3 exceeds the random-walk control by 0.217, less than the 0.30
+required, so by the pre-registered rule **claim 1 is not reproduced at this scale**. H2a is refuted,
+so by the pre-registered rule **claim 2 fails in the form I operationalised it**; the parts of
+claim 2 tested by H3 and H4 hold. C-a2 matches or exceeds the real ES3, so the note attached to it
+applies: the low dimensionality seen here is explained by per-sample learning speed.
+
+Not pre-registered: after seeing these results I looked for the cause of the low ResNet value and
+found early checkpoints with eval-mode losses of 20 to 130. Dropping the 88 models farther than 2
+from the truth (the paper's own "away from the main manifold" threshold) gives ES3 = 0.851
+[0.836, 0.867] on the train probe and 0.737 [0.709, 0.762] on the test probe, with controls
+C-a1 0.734, C-a2 0.922, C-a3 0.389. This is reported in `REPORT.md` section 3.2 as post hoc.
+
+Deviation from the setup section: training ran as two parallel processes; wall-clock 49.5 minutes,
+97.2 minutes summed over runs.

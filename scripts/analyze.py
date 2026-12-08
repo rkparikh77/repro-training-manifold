@@ -129,17 +129,18 @@ def embed(probe, y):
     d0, dt = g.distance(Pc, P0)[:, 0], g.distance(Pc, Pt)[:, 0]
     out["explained_pairwise_distance_core_3d"] = float(g.explained_pairwise_distance(Dc, full["X"][:, :3], full["lam"]))
     np.savez_compressed(f"{RES}/embedding_core_{probe}.npz", X=full["X"][:, :6].astype(np.float32), lam=full["lam"],
-                        X_geodesic=g.project(full, g.distance(geo, Pc), 6), d_ignorance=d0, d_truth=dt,
+                        X_geodesic=g.project(full, g.distance(geo, Pc), 6), D_geodesic=g.distance(geo, Pc).astype(np.float32),
+                        d_ignorance=d0, d_truth=dt,
                         progress=g.progress(Pc, y), **{k: v[core] for k, v in meta.items()})
     np.savez_compressed(f"{RES}/distance_core_{probe}.npz", upper=Dc[iu].astype(np.float32), m=len(Dc))
     tick(f"embedded {probe} probe: ES3 core {out['es_core']['3']:.3f}")
     return P, meta, D
 
 
-def nulls(Pc, y, meta):
-    """C-a1..3 on the core grid, train probe: how low-dimensional is structureless data with the same entropy?"""
+def nulls(Pc, y, step, out, spectra_file=None, runs=48):
+    """C-a1..3 on the train probe: how low-dimensional is structureless data with the same entropy?
+    Pc: models (m, N, C); step: the training step of each model; results are written into `out`."""
     m, N, _ = Pc.shape
-    out = S.setdefault("nulls", {})
     spectra = {}
     # C-a1: permute the class entries of every probability vector independently
     P1 = np.take_along_axis(Pc, rng.random(Pc.shape).argsort(-1), -1)
@@ -154,23 +155,23 @@ def nulls(Pc, y, meta):
     del P2, keys
     # C-a3: independent random walks in logit space, scaled to the real mean entropy at each checkpoint
     entropy = lambda P: float(-(P * np.log(np.maximum(P, g.TINY))).sum(-1).mean())
-    steps = np.unique(meta["step"])
-    runs = m // len(steps)
+    steps = np.unique(step)
     P3 = np.empty((runs, len(steps), N, C))
     walk = np.zeros((runs, N, C))
     for k, s in enumerate(steps):
         walk += rng.standard_normal(walk.shape)
-        unit, target = walk / np.sqrt(k + 1), entropy(Pc[meta["step"] == s])
+        unit, target = walk / np.sqrt(k + 1), entropy(Pc[step == s])
         lo, hi = 0.0, 1e4
         for _ in range(60):                                 # entropy falls as the logit scale grows
             mid = (lo + hi) / 2
             lo, hi = (mid, hi) if entropy(g.softmax(mid * unit)) > target else (lo, mid)
         P3[:, k] = g.softmax(hi * unit)
-    D3 = g.distance(P3.reshape(m, N, C))
+    D3 = g.distance(P3.reshape(-1, N, C))
     out["random_walks"], spectra["random_walks"] = es(D3)
     out["random_walk_single_mean_es3"] = float(np.mean([es3(D3[i * len(steps):(i + 1) * len(steps), i * len(steps):(i + 1) * len(steps)])
                                                         for i in range(runs)]))
-    np.savez_compressed(f"{RES}/null_spectra.npz", **{k: v[:200] for k, v in spectra.items()})
+    if spectra_file:
+        np.savez_compressed(spectra_file, **{k: v[:200] for k, v in spectra.items()})
     tick(f"nulls: {[round(out[k]['3'], 3) for k in ('class_permuted', 'wrong_classes_permuted', 'random_walks')]}")
 
 
@@ -188,6 +189,32 @@ def sensitivity(Pc):
 
 
 # ---------------------------------------------------------------- claim 2
+def pair_means(Dt, a, o, sd, ix):
+    """Mean trajectory distance per kind of pair, for a list of core-run indices (with repeats).
+    Dt: (runs + 1, runs + 1), the last row being the geodesic; a, o, sd: arch, optimiser, seed per core run."""
+    A, O, I = a[ix], o[ix], np.asarray(ix)
+    d = Dt[np.ix_(ix, ix)]
+    diff = (I[:, None] != I[None]) & np.triu(np.ones((len(ix), len(ix)), bool), 1)
+    same_a, same_o = A[:, None] == A[None], O[:, None] == O[None]
+    pick = lambda mask: float(np.nanmean(d[mask & diff]))
+    conv = np.isin(A, ("allcnn", "resnet"))
+    out = dict(seed=pick(same_a & same_o), optimiser=pick(same_a & ~same_o), architecture=pick(~same_a & same_o),
+               vit_vs_conv=pick(same_o & (((A[:, None] == "vit") & conv[None]) | (conv[:, None] & (A[None] == "vit")))),
+               geodesic=float(np.nanmean(Dt[ix, -1])))
+    out["architecture_over_geodesic"] = out["architecture"] / out["geodesic"]
+    out["architecture_over_seed"] = out["architecture"] / out["seed"]
+    out["optimiser_over_seed"] = out["optimiser"] / out["seed"]
+    return out
+
+
+def seed_bootstrap(Dt, a, o, sd, keep, B=1000):
+    """Point estimates and percentile intervals, resampling seeds (all configurations of a seed together)."""
+    point = pair_means(Dt, a, o, sd, np.nonzero(keep)[0])
+    boots = [pair_means(Dt, a, o, sd, np.concatenate([np.nonzero(keep & (sd == q))[0] for q in rng.choice(6, 6)])) for _ in range(B)]
+    return {k: dict(mean=v, ci95=[float(np.nanpercentile([b[k] for b in boots], 2.5)),
+                                  float(np.nanpercentile([b[k] for b in boots], 97.5))]) for k, v in point.items()}
+
+
 def progress_and_trajectories(P, meta, y):
     """H2a, H3, H4 on the train probe (core + variants). Uses every second probe sample for Eq. 5."""
     s = g.progress(P, y)
@@ -227,31 +254,8 @@ def progress_and_trajectories(P, meta, y):
 
     nc, geo = 48, len(runs)
     a, o, sd = rm["arch"][:nc], rm["opt"][:nc], rm["seed"][:nc]
-
-    def category_means(ix):
-        """Mean trajectory distance per kind of pair, for a list of core-run indices (with repeats)."""
-        A, O, Sd, I = a[ix], o[ix], sd[ix], np.asarray(ix)
-        d = Dt[np.ix_(ix, ix)]
-        diff = (I[:, None] != I[None]) & np.triu(np.ones((len(ix), len(ix)), bool), 1)
-        same_a, same_o = A[:, None] == A[None], O[:, None] == O[None]
-        pick = lambda mask: float(np.nanmean(d[mask & diff]))
-        out = dict(seed=pick(same_a & same_o), optimiser=pick(same_a & ~same_o), architecture=pick(~same_a & same_o),
-                   vit_vs_conv=pick(~same_a & same_o & ((A[:, None] == "vit") ^ (A[None] == "vit"))
-                                    & np.isin(A[:, None], ("vit", "allcnn", "resnet")) & np.isin(A[None], ("vit", "allcnn", "resnet"))),
-                   geodesic=float(np.nanmean(Dt[ix, geo])))
-        out["architecture_over_geodesic"] = out["architecture"] / out["geodesic"]
-        out["architecture_over_seed"] = out["architecture"] / out["seed"]
-        out["optimiser_over_seed"] = out["optimiser"] / out["seed"]
-        return out
-
-    point = category_means(np.arange(nc))
-    boots = []
-    for _ in range(1000):                                    # resample seeds; all 8 configurations of a seed go together
-        ix = np.concatenate([np.nonzero(sd == q)[0] for q in rng.choice(6, 6)])
-        boots.append(category_means(ix))
-    S["trajectory_distance"] = {k: dict(mean=v, ci95=[float(np.nanpercentile([b[k] for b in boots], 2.5)),
-                                                      float(np.nanpercentile([b[k] for b in boots], 97.5))])
-                                for k, v in point.items()}
+    S["trajectory_distance"] = seed_bootstrap(Dt, a, o, sd, np.ones(nc, bool))
+    point = {k: v["mean"] for k, v in S["trajectory_distance"].items()}
     S["trajectory_distance"]["pairs_never_at_equal_progress"] = int(np.isnan(Dt[:nc, :nc]).sum() // 2)
     S["trajectory_distance"]["per_arch_to_geodesic"] = {x: float(np.nanmean(Dt[:nc, geo][a == x])) for x in train.ARCH_NAMES}
     S["trajectory_distance"]["arch_by_arch"] = {
@@ -281,7 +285,40 @@ def shuffled(y_shuf, y_test):
     tick("shuffled-label control done")
 
 
+def posthoc(y):
+    """NOT in PREDICTIONS.md; added after seeing the results. Some early checkpoints (mostly ResNet with SGD)
+    have eval-mode losses in the tens or hundreds. The paper calls models with d_B(P, truth) > 2 "away from
+    the main manifold" (Fig. 4); here they are dropped and the main numbers and controls are recomputed."""
+    out = S.setdefault("posthoc_without_models_farther_than_2_from_truth", {})
+    z = np.load(f"{RES}/embedding_core_train.npz")
+    keep = z["d_truth"] <= 2
+    out["models_kept"], out["models_dropped"] = int(keep.sum()), int((~keep).sum())
+    out["dropped_by_config"] = {f"{a}/{o}": int((~keep & (z["arch"] == a) & (z["opt"] == o)).sum())
+                                for a in train.ARCH_NAMES for o in train.OPTS}
+    out["largest_distance_to_truth"] = float(z["d_truth"].max())
+    for probe in ("train", "test"):
+        P, meta = load("core", probe)
+        D = g.distance(P[keep])
+        out[f"es_{probe}"], _ = es(D)
+        out[f"es3_{probe}_ci95"] = bootstrap_runs(D, meta["run"][keep])
+        out[f"es3_{probe}_per_seed"] = [es3(sub(D, meta["seed"][keep] == q)) for q in range(6)]
+        out[f"es3_{probe}_per_arch"] = {a: es3(sub(D, meta["arch"][keep] == a)) for a in train.ARCH_NAMES}
+        if probe == "train":
+            nulls(P[keep], y, meta["step"][keep], out.setdefault("nulls", {}))
+        del P, D
+    t = np.load(f"{RES}/trajectory_distance.npz")
+    a, o, sd = t["arch"][:48], t["opt"][:48], t["seed"][:48]
+    S["posthoc_trajectory_distance_without_resnet"] = seed_bootstrap(t["D"], a, o, sd, a != "resnet")
+    tick("post-hoc analysis done")
+
+
 if __name__ == "__main__":
+    import sys
+    if "--posthoc-only" in sys.argv:                     # reuse the saved summary; adds the post-hoc section only
+        S.update(json.load(open(f"{RES}/summary.json")))
+        posthoc(np.load(f"{RES}/probe.npz")["y_train"])
+        json.dump(S, open(f"{RES}/summary.json", "w"), indent=1)
+        sys.exit()
     probe = np.load(f"{RES}/probe.npz")
     training_table()
     P, meta, D = embed("train", probe["y_train"])
@@ -289,10 +326,11 @@ if __name__ == "__main__":
     progress_and_trajectories(P, meta, probe["y_train"])
     Pc, mc = P[core], {k: v[core] for k, v in meta.items()}
     del P, D
-    nulls(Pc, probe["y_train"], mc)
+    nulls(Pc, probe["y_train"], mc["step"], S.setdefault("nulls", {}), f"{RES}/null_spectra.npz")
     sensitivity(Pc)
     del Pc
     embed("test", probe["y_test"])
     shuffled(probe["y_train_shuffled"], probe["y_test"])
+    posthoc(probe["y_train"])
     json.dump(S, open(f"{RES}/summary.json", "w"), indent=1)
     tick("wrote results/summary.json")

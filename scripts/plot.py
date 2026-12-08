@@ -14,7 +14,7 @@ import numpy as np
 
 from trainmanifold import geometry as g
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.environ.get("TM_ROOT", os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # TM_ROOT: write somewhere else
 RES, FIG = f"{ROOT}/results", f"{ROOT}/figures"
 COL = {"mlp": "#E69F00", "allcnn": "#0072B2", "resnet": "#009E73", "vit": "#CC79A7"}   # Okabe-Ito, colour-blind safe
 NAME = {"mlp": "MLP", "allcnn": "AllCNN", "resnet": "ResNet", "vit": "ViT"}
@@ -23,38 +23,50 @@ S = json.load(open(f"{RES}/summary.json"))
 plt.rcParams.update({"font.size": 9, "axes.spines.top": False, "axes.spines.right": False, "savefig.dpi": 170})
 
 
-def save(fig, name):
+def save(fig, name, rect=(0, 0, 1, 1)):
     os.makedirs(FIG, exist_ok=True)
-    fig.tight_layout()
+    fig.tight_layout(rect=rect)
     fig.savefig(f"{FIG}/{name}.png")
     plt.close(fig)
 
 
 def fig_embedding():
+    """Top row: the pre-registered embedding of all core models (axes cropped to the bulk).
+    Bottom row: post hoc, InPCA recomputed without the models farther than 2 from the truth."""
+    z = np.load(f"{RES}/embedding_core_train.npz")
+    keep = z["d_truth"] <= 2
+    m = len(keep)
+    D = np.zeros((m, m))
+    D[np.triu_indices(m, 1)] = np.load(f"{RES}/distance_core_train.npz")["upper"]
+    D += D.T
+    e = g.inpca(D[np.ix_(keep, keep)])
+    ph = S["posthoc_without_models_farther_than_2_from_truth"]
+    panels = [(z["X"], z["lam"], z["X_geodesic"], np.ones(m, bool),
+               f"all {m} models (pre-registered): explained stress of top 3 = {S['train']['es_core']['3']:.2f}"),
+              (e["X"], e["lam"], g.project(e, z["D_geodesic"][:, keep].astype(float), 3), keep,
+               f"post hoc, {int((~keep).sum())} far models dropped: explained stress of top 3 = {ph['es_train']['3']:.2f}")]
     fig, axes = plt.subplots(2, 2, figsize=(9, 7.5))
-    for row, probe in enumerate(("train", "test")):
-        z = np.load(f"{RES}/embedding_core_{probe}.npz")
-        X, lam, G = z["X"], z["lam"], z["X_geodesic"]
+    for row, (X, lam, G, sel, title) in enumerate(panels):
         kind = lambda k: f"PC{k + 1} ({'time' if lam[k] < 0 else 'space'}-like)"
+        arch, opt, bulk = z["arch"][sel], z["opt"][sel], keep[sel]
         for col, (i, j) in enumerate(((0, 1), (0, 2))):
             ax = axes[row, col]
             for a in COL:
                 for o in MARK:
-                    m = (z["arch"] == a) & (z["opt"] == o)
-                    ax.scatter(X[m, i], X[m, j], s=5, c=COL[a], marker=MARK[o], alpha=0.45, linewidths=0)
-            lim = [(X[:, k].min(), X[:, k].max()) for k in (i, j)]
+                    q = (arch == a) & (opt == o)
+                    ax.scatter(X[q, i], X[q, j], s=5, c=COL[a], marker=MARK[o], alpha=0.45, linewidths=0)
+            lim = [(X[bulk, k].min(), X[bulk, k].max()) for k in (i, j)]       # crop to models within 2 of the truth
             pad = [0.08 * (hi - lo) for lo, hi in lim]
             ax.plot(G[:, i], G[:, j], "k-", lw=1.2)
             ax.plot(G[0, i], G[0, j], "ks", ms=6)
             ax.annotate("ignorance", (G[0, i], G[0, j]), textcoords="offset points", xytext=(6, 6))
             ax.set_xlim(lim[0][0] - pad[0], lim[0][1] + pad[0]); ax.set_ylim(lim[1][0] - pad[1], lim[1][1] + pad[1])
             ax.set_xlabel(kind(i)); ax.set_ylabel(kind(j))
-            ax.set_title(f"{probe} probe: explained stress of top 3 = {S[probe]['es_core']['3']:.2f}" if col == 0
-                         else "black line: geodesic from ignorance to truth", fontsize=9)
+            ax.set_title(title if col == 0 else "black line: geodesic from ignorance to truth", fontsize=8.5)
     handles = [plt.Line2D([], [], marker="o", ls="", color=COL[a], label=NAME[a]) for a in COL]
     handles += [plt.Line2D([], [], marker=MARK[o], ls="", color="0.4", label={"sgdn": "SGD + Nesterov", "adam": "Adam"}[o]) for o in MARK]
-    axes[0, 1].legend(handles=handles, frameon=False, fontsize=8)
-    save(fig, "fig1_embedding")
+    fig.legend(handles=handles, loc="lower center", ncol=6, frameon=False, fontsize=8)
+    save(fig, "fig1_embedding", rect=(0, 0.04, 1, 1))
 
 
 def fig_spectrum():
@@ -83,8 +95,9 @@ def fig_spectrum():
 
 
 def fig_controls():
-    fig, (a, b) = plt.subplots(1, 2, figsize=(10, 4.2), gridspec_kw=dict(width_ratios=[1.5, 1]))
+    fig, (a, b) = plt.subplots(1, 2, figsize=(10.5, 5.2), gridspec_kw=dict(width_ratios=[1.5, 1]))
     tr, te, sd, nu = S["train"], S["test"], S["sensitivity_distance"], S["nulls"]
+    ph = S["posthoc_without_models_farther_than_2_from_truth"]
     rows = [("paper: CIFAR-10 train, 151,407 models", 0.76, None, "0.75"),
             ("paper: CIFAR-10 test", 0.63, None, "0.75"),
             ("ours: train probe, core grid (95% CI)", tr["es_core"]["3"], tr["es3_core_ci95"], "0.2"),
@@ -96,6 +109,10 @@ def fig_controls():
             ("wrong classes permuted (C-a2)", nu["wrong_classes_permuted"]["3"], None, "#0072B2"),
             ("independent random walks (C-a3)", nu["random_walks"]["3"], None, "#009E73"),
             ("all classes permuted (C-a1)", nu["class_permuted"]["3"], None, "#CC79A7"),
+            ("post hoc: train probe, far models dropped (95% CI)", ph["es_train"]["3"], ph["es3_train_ci95"], "0.2"),
+            ("post hoc: all classes permuted", ph["nulls"]["class_permuted"]["3"], None, "#CC79A7"),
+            ("post hoc: wrong classes permuted", ph["nulls"]["wrong_classes_permuted"]["3"], None, "#0072B2"),
+            ("post hoc: independent random walks", ph["nulls"]["random_walks"]["3"], None, "#009E73"),
             ("distance: symmetrised KL", sd["skl"]["es"]["3"], None, "0.6"),
             ("distance: mean per-sample Hellinger", sd["hellinger_mean"]["es"]["3"], None, "0.6"),
             ("distance: Euclidean on probabilities", sd["euclidean"]["es"]["3"], None, "0.6"),
@@ -105,7 +122,7 @@ def fig_controls():
     for yi, r in zip(y, rows):
         if r[2]:
             a.plot(r[2], [yi, yi], color="#D55E00", lw=2)
-        a.text(r[1] + 0.015, yi, f"{r[1]:.2f}", va="center", fontsize=8)
+        a.text(max(r[1], r[2][1] if r[2] else 0) + 0.015, yi, f"{r[1]:.2f}", va="center", fontsize=8)
     a.plot(tr["es3_per_seed"], [y[2] + 0.42] * 6, "|", color="#D55E00", ms=5)
     a.set_yticks(y); a.set_yticklabels([r[0] for r in rows]); a.set_xlim(0, 1.08)
     a.set_xlabel("explained stress of the top 3 InPCA dimensions")

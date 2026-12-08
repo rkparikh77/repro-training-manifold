@@ -1,0 +1,10 @@
+[   102s] embedded train probe: ES3 core 0.574
+[   104s] trajectories: {'seed': 0.1183, 'optimiser': 0.1308, 'architecture': 0.2001, 'vit_vs_conv': 0.1816, 'geodesic': 0.1975, 'architecture_over_geodesic': 1.013, 'architecture_over_seed': 1.6908, 'optimiser_over_seed': 1.1057}
+[   195s] nulls: [0.747, 0.74, 0.357]
+[   270s] sensitivity to N done
+[   336s] sensitivity to distance done
+[   409s] embedded test probe: ES3 core 0.521
+[   414s] shuffled-label control done
+[   526s] nulls: [0.734, 0.922, 0.389]
+[   562s] post-hoc analysis done
+[   562s] wrote results/summary.json
