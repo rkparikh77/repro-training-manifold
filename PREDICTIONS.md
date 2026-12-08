@@ -112,3 +112,29 @@ C-a1 0.734, C-a2 0.922, C-a3 0.389. This is reported in `REPORT.md` section 3.2 
 
 Deviation from the setup section: training ran as two parallel processes; wall-clock 49.5 minutes,
 97.2 minutes summed over runs.
+
+## Review addendum (2026-12-07, written during an independent review; nothing above was changed)
+
+Written before the control below was computed. Everything in this addendum is post hoc with respect
+to training and to the first analysis.
+
+**New control C-a4 (sample identity shuffled within class, separately for every run).** For each
+run, one permutation of the probe samples within each class is drawn and applied to all 30
+checkpoints of that run. Every run keeps its own trajectory exactly (its loss, entropy, progress
+and all within-run distances are unchanged, and every sample still carries a correct label), but
+two different runs no longer agree on *which* images are learnt early and which late. The paper's
+Discussion proposes exactly this agreement as the mechanism for the low dimensionality ("fit the
+same easy images in the dataset first"). C-a1 and C-a2 keep that agreement; C-a4 removes it.
+
+- Prediction on the subset without the models farther than 2 from the truth (real value 0.851):
+  ES3 falls by at least 0.10. Refuted if it falls by less than 0.05.
+- On all 1,440 models (real value 0.574) I expect little change (within 0.05), because that value
+  is set by a few very distant checkpoints and not by agreement between runs.
+
+**Analysis choices fixed in the review, stated here so that they are not chosen by outcome.**
+The one named post hoc exclusion stays the rule already used: drop a checkpoint if its Bhattacharyya
+distance to the truth on the train probe exceeds 2. Before writing this I had already seen ES3 for
+three step-based exclusions (0.775, 0.877, 0.890); all exclusion variants computed are reported in
+one table, none is promoted. Bootstrap intervals resample runs within each architecture x optimiser
+cell (the design is a fixed 4 x 2 factorial); the unstratified interval and a seed-block interval
+are reported beside it.
