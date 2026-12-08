@@ -521,7 +521,8 @@ distance between seeds of one configuration from 0.115 to 0.259.
 
 Apple Silicon laptop, PyTorch 2.15.0 with MPS, torchvision 0.29.2, numpy 2.4.6, scipy 1.17.1.
 MPS training is not bit-reproducible, so a re-run of training gives slightly different numbers;
-the analysis is deterministic given the saved logits (two runs gave identical numbers).
+the analysis is deterministic given the saved logits: during the review `analyze.py` was run again
+into an empty directory and all 399 numbers in `summary.json` came out identical.
 
 What can be recomputed from the committed files alone: every explained-stress value of the trained
 networks, every exclusion row, all intervals, the ordering tests, control C-a4 and the
