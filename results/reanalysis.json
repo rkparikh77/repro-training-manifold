@@ -35,10 +35,25 @@
    "es3_train": 0.8771505885058624,
    "es3_test": 0.7618130520288424
   },
+  "steps 2 to 40 dropped": {
+   "models": 864,
+   "es3_train": 0.883086824203011,
+   "es3_test": 0.7657299623798435
+  },
   "steps 2 to 62 dropped (authors' batch-200 schedule records 0, 1, 63, ...)": {
    "models": 768,
    "es3_train": 0.889868242735067,
    "es3_test": 0.7748060200498251
+  },
+  "steps 1 to 62 dropped": {
+   "models": 720,
+   "es3_train": 0.9121573258121429,
+   "es3_test": 0.7777205722874841
+  },
+  "steps 2 to 100 dropped": {
+   "models": 672,
+   "es3_train": 0.8944630825756095,
+   "es3_test": 0.7833475288271672
   },
   "runs with final train error >= 10% dropped (as in the authors' project(); here exactly the 12 ViT runs)": {
    "models": 1080,

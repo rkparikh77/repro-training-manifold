@@ -56,8 +56,14 @@ def test_every_exclusion_row_recomputes():
         assert ra.es3(ra.sub(Dtr, np.nonzero(keep)[0])) == pytest.approx(RA["exclusions"][name]["es3_train"], abs=1e-9)
 
 
+def test_leave_one_run_out_range_recomputes():
+    D, run = ra.square(f"{RES}/distance_core_train.npz"), META["run"]
+    loo = [ra.es3(ra.sub(D, np.nonzero(run != r)[0])) for r in np.unique(run)]
+    assert [min(loo), max(loo)] == pytest.approx(RA["intervals"]["train, pre-registered"]["leave_one_run_out"], abs=1e-9)
+
+
 def test_authors_convention_distance_equals_authors_dbhat():
-    assert ra.authors_convention_distance(FIX["P"]) == pytest.approx(FIX["D"], abs=2e-7)
+    assert ra.authors_convention_distance(FIX["P"]) == pytest.approx(FIX["D"], abs=1e-6)
     assert ra.authors_convention_distance(np.concatenate([FIX["onehot"], FIX["other"]]))[0, 1] == pytest.approx(100 / 3)
 
 

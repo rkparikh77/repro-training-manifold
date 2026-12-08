@@ -56,7 +56,10 @@ def exclusion_rules(meta):
         rules[f"d_truth <= {t:g}" + (" (the named post hoc rule)" if t == 2 else "")] = dt <= t
     rules["steps 2 to 12 dropped (before the first quarter epoch here)"] = (step < 2) | (step > 12)
     rules["steps 2 to 25 dropped"] = (step < 2) | (step > 25)
+    rules["steps 2 to 40 dropped"] = (step < 2) | (step > 40)
     rules["steps 2 to 62 dropped (authors' batch-200 schedule records 0, 1, 63, ...)"] = (step < 2) | (step > 62)
+    rules["steps 1 to 62 dropped"] = (step < 1) | (step > 62)
+    rules["steps 2 to 100 dropped"] = (step < 2) | (step > 100)
     rules["runs with final train error >= 10% dropped (as in the authors' project(); here exactly the 12 ViT runs)"] = err < 0.10
     rules["no ResNet runs"] = arch != "resnet"
     return rules

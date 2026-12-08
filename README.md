@@ -31,14 +31,14 @@ In words:
 
 - The pre-registered analysis did not reach the paper's value. The shortfall is traced to 88
   checkpoints at optimiser steps 1 to 27, almost all ResNet, whose eval-mode predictions (lagging
-  batch-norm running statistics) are far from everything else. This study records twelve
-  checkpoints per run in that window; the authors' schedule at the same batch size records step 1
-  and then step 63. With those checkpoints excluded by a fixed rule, chosen after seeing the data,
+  batch-norm running statistics) are far from everything else. This study records eleven
+  checkpoints per run at steps 2 to 27 (83 of the 88 are there); the authors' schedule at the same
+  batch size records step 1 and then step 63. With those checkpoints excluded by a fixed rule, chosen after seeing the data,
   the value is above the paper's. The two sets are not comparable with the paper's in either
   direction, so the claim is neither refuted nor confirmed at this scale.
 - The method does not give a high value for unrelated trajectories (0.36 to 0.39).
-- Shuffling which images each run finds easy leaves the three-dimensional value unchanged but more
-  than doubles the distance between seeds (0.115 to 0.259). At 48 runs the agreement between
+- Shuffling, within each class, which images each run finds easy leaves the three-dimensional
+  value unchanged but raises the distance between seeds of one configuration from 0.115 to 0.259. At 48 runs the agreement between
   networks shows in the distances and beyond five dimensions, not in the three-dimensional number.
 - A new architecture moves a trajectory more than a new seed (0.200 against 0.118 in mean
   Bhattacharyya distance at equal progress; ratio 1.69 [1.62, 1.77], permutation p at most
@@ -67,7 +67,7 @@ seconds, without training anything.
 ```
 git clone https://github.com/rkparikh77/repro-training-manifold && cd repro-training-manifold
 python -m venv .venv && .venv/bin/pip install -e ".[test,train]"
-.venv/bin/python -m pytest -q                                   # 39 tests
+.venv/bin/python -m pytest -q                                   # 40 tests
 
 PYTHONPATH=src python scripts/train.py --grid all               # about 50 to 100 min on an Apple Silicon GPU
 PYTHONPATH=src:scripts python scripts/analyze.py                # about 13 min, writes results/summary.json

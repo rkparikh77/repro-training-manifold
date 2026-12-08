@@ -154,3 +154,8 @@ Intervals as fixed above: pre-registered ES3 0.574 [0.564, 0.684] within cell, [
 unstratified, [0.568, 0.681] by seed block; post hoc 0.851 [0.844, 0.856]. The verdict wording in
 `REPORT.md` for claim 1 is "inconclusive at this scale": the first Outcome section above records
 the pre-registered rules as written and is not changed.
+
+Correction (2026-12-07, same review): the addendum says three step-based exclusions had been seen
+before it was written. Six had: steps 2 to 12, 2 to 25, 2 to 40, 2 to 62, 1 to 62 and 2 to 100
+dropped (ES3 0.775, 0.877, 0.883, 0.890, 0.912, 0.894). All six are in the table of `REPORT.md`,
+section 3.2. The addendum text above is left as written.

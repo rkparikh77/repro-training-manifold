@@ -52,23 +52,24 @@ within architecture x optimiser cell, 1,000 resamples (`results/reanalysis.json`
    optimiser steps 1 to 27, almost all ResNet, whose eval-mode predictions are confidently wrong
    (loss up to 186 in the diagnostic run) because batch-norm running statistics lag; train-mode
    predictions at the same steps are normal (`logs/diagnose_batchnorm.txt`, one run). The
-   Bhattacharyya distance is unbounded and these points dominate. This study records twelve
-   checkpoints per run in that window; the authors' released schedule at batch size 200 records
-   step 1 and then step 63. Every exclusion rule tried (five thresholds and step ranges that remove
-   these checkpoints) gives 0.78 to 0.89; the named rule gives 0.85. The authors' numeric
+   Bhattacharyya distance is unbounded and these points dominate. This study records eleven
+   checkpoints per run at steps 2 to 27 (83 of the 88 are there; 5 are at step 1); the authors'
+   released schedule at batch size 200 records step 1 and then step 63. Every exclusion rule tried
+   that removes these checkpoints (four thresholds, six step ranges, listed in `REPORT.md`) gives
+   0.78 to 0.91; the named rule gives 0.85. The authors' numeric
    convention (float32, `-log(0)` set to 100) gives 0.567 instead of 0.574, so it is not the cause.
 2. The method does not manufacture a high value: 48 unrelated random walks give 0.36 to 0.39,
    although each walk alone gives 0.90.
 3. Controls a1 and a2 keep each model's confidence on each image, which is the structure the
    paper's Discussion proposes as the cause (the same easy images are fitted first). Their high
    values are what that explanation predicts; my predictions for them were wrong.
-4. Control a4 removes that structure (each run keeps its own trajectory, but runs no longer agree
-   on which images are easy). ES3 does not move (0.852 against 0.851; I had predicted a fall of at
+4. Control a4 removes that structure within classes (each run keeps its own trajectory, but runs
+   no longer agree on which images of a class are easy; one shuffle draw). ES3 does not move (0.852 against 0.851; I had predicted a fall of at
    least 0.10). The distances do: seeds of one configuration are 0.115 apart at the same step and
    0.259 apart under a4, and from five dimensions on the trained networks are explained better
    (0.935 against 0.896 at ten). So at 48 runs the agreement between networks is real but ES3 is
-   not the quantity that shows it; ES3 is accounted for by a common start, a common end and
-   similar distributions of per-image confidence.
+   not the quantity that shows it; ES3 is accounted for by a common start, a common end,
+   similar distributions of per-image confidence and whatever ordering exists between classes.
 5. The result does not depend on the probe: two disjoint halves give 0.575 and 0.573, and 300
    samples are enough.
 6. Trajectories at equal progress (pairs with the same seed left out): a new seed moves a

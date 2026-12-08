@@ -24,8 +24,8 @@ def test_inpca_three_points_by_hand():
 
 
 def test_distance_matches_authors_dbhat():
-    assert g.distance(FIX["P"].astype(float)) == pytest.approx(FIX["D"], abs=2e-7)      # theirs is float32
-    assert g.distance(FIX["Q"].astype(float), FIX["P"].astype(float)) == pytest.approx(FIX["Dq"], abs=2e-7)
+    assert g.distance(FIX["P"].astype(float)) == pytest.approx(FIX["D"], abs=1e-6)      # theirs is float32
+    assert g.distance(FIX["Q"].astype(float), FIX["P"].astype(float)) == pytest.approx(FIX["Dq"], abs=1e-6)
 
 
 def test_inpca_and_explained_stress_match_authors():

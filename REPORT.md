@@ -30,14 +30,16 @@ dimensions explain 0.574 of the stress on the train probe (paper: 0.76 with 151,
 0.521 on the test probe (paper: 0.63). The shortfall is traced to one feature of our setup: 88 of
 1,440 checkpoints, all at optimiser steps 1 to 27 and almost all ResNet, whose eval-mode
 predictions (batch-norm running statistics that lag behind the weights) are very far from every
-other model. Our checkpoint schedule samples that window twelve times per run; the authors'
-schedule at the same batch size records steps 0 and 1 and then step 63. With those checkpoints
+other model. 83 of the 88 are at steps 2 to 27, where our schedule takes eleven checkpoints per run
+and the authors' schedule at the same batch size takes none (it records steps 0 and 1 and then
+step 63); the other 5 are at step 1, which both record. With those checkpoints
 excluded by a fixed rule (post hoc) the values are 0.851 and 0.737, above the paper's. The two
 numbers are not like for like in either direction, so **we cannot call claim 1 refuted or
 confirmed at this scale**. Controls: 48 unrelated random walks score 0.36 to 0.39, so the method
-does not produce a high value from unrelated trajectories. Shuffling which images each run finds
+does not produce a high value from unrelated trajectories. Shuffling, within each class, which images each run finds
 easy (a control added in review, with a prediction that turned out wrong) leaves the
-three-dimensional value unchanged (0.852) while doubling the distance between runs, so at this
+three-dimensional value unchanged (0.852) while raising the distance between seeds of one
+configuration from 0.115 to 0.259, so at this
 scale the three-dimensional number is not what carries the evidence that networks learn the same
 images in the same order; the distances themselves are. For claim 2: trajectories start at
 ignorance and the trained ones end at the truth; a new architecture moves a trajectory more than a
@@ -113,7 +115,7 @@ models. Step by step:
 | InPCA | Eq. 6, order by magnitude, X = U sqrt(abs(Lambda)) | same; equals `full_embed` on a test input | no |
 | Explained stress | Eq. 8 | same; equals `explained_stress` on a test input | no |
 | Which models | raw checkpoints (no interpolation); 151,407 models; models with 90% error and models farther than 2 from the truth are kept (Figs. 3, 4) | raw checkpoints; all 1,440 kept | see next rows |
-| When checkpoints are taken | `runner.py`: step 0, then 4 per epoch for 5 epochs, every epoch to 25, then sparser. At batch 200 (250 steps per epoch): steps 0, 1, 63, 125, ... At batch 1,000: 0, 1, 13, 25, ... | geometric in steps: 0, 1, 2, 3, 4, 5, 7, 8, 11, 13, 17, 21, 27, 34, ..., 1500 | **yes**: 12 of our 30 checkpoints lie in steps 2 to 27, which their batch-200 schedule does not record |
+| When checkpoints are taken | `runner.py`: step 0, then 4 per epoch for 5 epochs, every epoch to 25, then sparser. At batch 200 (250 steps per epoch): steps 0, 1, 63, 125, ... At batch 1,000: 0, 1, 13, 25, ... | geometric in steps: 0, 1, 2, 3, 4, 5, 7, 8, 11, 13, 17, 21, 27, 34, ..., 1500 | **yes**: 11 of our 30 checkpoints lie in steps 2 to 27, which their batch-200 schedule does not record; 83 of our 88 distant checkpoints are there |
 | Batch norm at evaluation | `m.eval()`, running statistics, PyTorch default momentum | same | the convention is shared; its effect depends on the row above |
 | Batch norm details | FC and wide ResNet use `affine=False`; pre-activation wide ResNet; no warm-up of running statistics found in the CIFAR code (the paper describes one as a fix it did not have for ImageNet) | affine batch norm; post-activation ResNet; running statistics set from 5 batches before step 0 | unknown |
 | Filtering | networks that failed numerically removed; `project()` in utils/embed.py keeps configurations with final train error below 0.1, and I could not determine whether Fig. 2 used it | none; dropping the 12 ViT runs (the only ones above 10%) gives 0.567 | no |
@@ -239,9 +241,10 @@ of the training trajectory in weight space.
 
 **Is this specific to our setup?** Partly.
 - The evaluation convention is the authors': `runner.py` records predictions after `m.eval()`.
-- The sampling is ours. Twelve of our 30 checkpoints lie in steps 2 to 27. The authors' schedule at
-  batch size 200 records step 1 and then step 63 (section 2.1b), so their batch-200 runs are not
-  sampled in this window. Their batch-1,000 runs are (steps 13, 25, 37), at a larger learning
+- The sampling is ours. Eleven of our 30 checkpoints lie in steps 2 to 27, and 83 of the 88 distant
+  checkpoints are among them. The authors' schedule at batch size 200 records step 1 and then
+  step 63 (section 2.1b), so their batch-200 runs are not sampled in this window. The remaining 5
+  distant checkpoints are ResNet/SGD at step 1, which their schedule records at every batch size. Their batch-1,000 runs are (steps 13, 25, 37), at a larger learning
   rate, and the paper reports that its early models with distance above 2 from the truth come from
   SGD with batch sizes above 500 (Fig. 4b and the text around it). That would be consistent with
   the same effect, but I did not check it.
@@ -275,12 +278,15 @@ four-point embedding of its Discussion.
 | distance to truth at most 1.5 | 1,247 | 0.877 | 0.774 |
 | steps 2 to 12 dropped for all runs | 1,104 | 0.775 | 0.643 |
 | steps 2 to 25 dropped for all runs | 960 | 0.877 | 0.762 |
+| steps 2 to 40 dropped for all runs | 864 | 0.883 | 0.766 |
 | steps 2 to 62 dropped for all runs (what the authors' batch-200 schedule would not record) | 768 | 0.890 | 0.775 |
+| steps 1 to 62 dropped for all runs | 720 | 0.912 | 0.778 |
+| steps 2 to 100 dropped for all runs | 672 | 0.894 | 0.783 |
 | ViT runs dropped (the runs above 10% final train error) | 1,080 | 0.567 | 0.516 |
 | ResNet runs dropped | 1,080 | 0.822 | 0.717 |
 
 Any rule that removes the early eval-mode checkpoints moves the train value from 0.57 to between
-0.78 and 0.89; removing the under-trained ViT runs does not move it.
+0.78 and 0.91; removing the under-trained ViT runs does not move it.
 
 **What this does and does not establish.** Our pre-registered analysis did not reach the paper's
 value. The shortfall is traced to early checkpoints evaluated with lagging batch-norm statistics,
@@ -320,12 +326,12 @@ Explained stress at more dimensions (train probe):
 |---|---|---|---|---|---|
 | Trained networks, all models | 0.574 | 0.728 | 0.847 | 0.944 | 0.979 |
 | C-a4, all models | 0.589 | 0.743 | 0.863 | 0.941 | 0.965 |
-| C-a1, all models | 0.747 | | 0.853 | 0.910 | 0.923 |
-| C-a2, all models | 0.740 | | 0.878 | 0.949 | 0.974 |
+| C-a1, all models | 0.747 | 0.797 | 0.853 | 0.910 | 0.923 |
+| C-a2, all models | 0.740 | 0.812 | 0.878 | 0.949 | 0.974 |
 | Trained networks, post hoc subset | 0.851 | 0.892 | 0.935 | 0.974 | 0.984 |
 | C-a4, post hoc subset | 0.852 | 0.871 | 0.896 | 0.931 | 0.961 |
-| C-a1, post hoc subset | 0.734 | | 0.746 | 0.768 | 0.798 |
-| C-a2, post hoc subset | 0.922 | | 0.941 | 0.946 | 0.950 |
+| C-a1, post hoc subset | 0.734 | 0.738 | 0.746 | 0.768 | 0.798 |
+| C-a2, post hoc subset | 0.922 | 0.932 | 0.941 | 0.946 | 0.950 |
 
 Mean Bhattacharyya distance between checkpoints of different runs at the same optimiser step
 (post hoc subset):
@@ -352,14 +358,18 @@ What the controls show:
   here does not need agreement about wrong classes; they do not show that it arises without shared
   structure. My predictions for both were wrong because I had assumed these controls destroy the
   shared structure.
-- **C-a4 removes that structure and the three-dimensional value does not move** (0.852 against
-  0.851; prediction refuted). The distances do move: two seeds of one configuration are 0.115 apart
-  at the same step and would be 0.259 apart if they did not agree on which images are easy, and
-  from five dimensions on the trained networks are explained better than C-a4. So in this study
+- **C-a4 removes the agreement within classes and the three-dimensional value does not move**
+  (0.852 against 0.851; prediction refuted; one shuffle draw, and a second draw during development
+  agreed to 0.001). Agreement about which classes are easy survives this control, because images
+  are shuffled only within their class. The distances do move: two seeds of one configuration are
+  0.115 apart at the same step and would be 0.259 apart if they did not agree on which images of a
+  class are easy (any two runs: 0.211 and 0.307), and from five dimensions on the trained networks
+  are explained better than C-a4. So in this study
   the agreement between networks is real and clearly visible in the distances and in the spectrum
   beyond the first few dimensions, but ES3 is not sensitive to it. At 48 runs, ES3 is accounted for
   by what C-a4 keeps: every run starts at ignorance, ends at the truth, and passes through a
-  similar distribution of per-image confidence on the way. That is in line with the second cause
+  similar distribution of per-image confidence on the way, with any ordering of difficulty between
+  classes intact. That is in line with the second cause
   the paper names (training starts near one point of prediction space), and with its remark that
   the geodesic is also captured by the top dimensions.
 - **Shuffled labels do not remove the effect** (C-b), as the paper reports for its random-label
@@ -476,8 +486,8 @@ row they apply to.
 | ImageNet; network size; two-stage training from random-label corners; tangents; random-forest variable importance; synthetic data | | | not attempted |
 
 Controls added by this study (section 3.3) are not verdicts on the paper: unrelated random walks
-score 0.36 to 0.39; shuffling image identity per run leaves ES3 unchanged and doubles the distance
-between seeds.
+score 0.36 to 0.39; shuffling image identity within class per run leaves ES3 unchanged and raises the
+distance between seeds of one configuration from 0.115 to 0.259.
 
 ## 5. Differences from the original setup
 
@@ -490,7 +500,7 @@ between seeds.
 | SGD, SGD with Nesterov, Adam; batch sizes 200, 500, 1000 | SGD with Nesterov, Adam; batch size 200; learning rate x 0.3 as the variation |
 | With and without augmentation | no augmentation |
 | 10 seeds | 6 seeds (core), 2 (variants, shuffled) |
-| About 70 checkpoints per run; at batch 200 the first two after initialisation are at steps 1 and 63 | 30, twelve of them in steps 2 to 27 |
+| About 70 checkpoints per run; at batch 200 the first two after initialisation are at steps 1 and 63 | 30, eleven of them in steps 2 to 27 |
 | Eq. 5 for networks trained to zero error, averaged over initialisations | all 48 runs, run by run; also the 30 runs below 5% train error |
 | `-log(0)` capped at 100 in the authors' code | floor of 1e-300 inside the logarithm (per-sample values up to about 690); float64 probabilities. Tested: no material effect (section 2.1b) |
 | Predictions in eval mode (`m.eval()` in `runner.py`) | same |
@@ -500,7 +510,7 @@ between seeds.
 
 | Step | Command | Cost on this machine |
 |---|---|---|
-| Tests | `python -m pytest -q` | 39 passed, 4 s |
+| Tests | `python -m pytest -q` | 40 passed, 6 s |
 | Training | `PYTHONPATH=src python scripts/train.py --grid all --shard 0/2` and `--shard 1/2` in parallel | 49.5 min wall-clock; 97.2 min summed over runs (MPS, two processes sharing the GPU) |
 | Analysis | `PYTHONPATH=src:scripts python scripts/analyze.py` | 12 to 14 min on 4 CPU threads; needs `runs/` |
 | Review re-analysis | `PYTHONPATH=src python scripts/reanalyze.py` | about 30 min on one core (bootstraps); needs only the committed `results/` |
@@ -571,8 +581,8 @@ to anyone.
    but batch-1,000 runs are recorded at steps 13 and 25. A reader would benefit from knowing how
    much the 0.76 changes when the models that Fig. 4 counts as away from the manifold are left out.
 5. A control that shuffles the probe images within each class, independently for every run, left
-   the three-dimensional explained stress unchanged in this small study while doubling the
-   distance between seeds. Its value at full scale would say how much of the 0.76 reflects
+   the three-dimensional explained stress unchanged in this small study while raising the
+   distance between seeds of one configuration from 0.115 to 0.259. Its value at full scale would say how much of the 0.76 reflects
    agreement on which images are learnt first, as opposed to a common start and end point.
 6. For trajectories that do not reach a given progress value, Eq. 5 needs a convention; I averaged
    over the progress values both runs reached.
