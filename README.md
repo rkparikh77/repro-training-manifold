@@ -2,7 +2,7 @@
 
 A small-scale, independent reproduction of "The Training Process of Many Deep Networks Explores the
 Same Low-Dimensional Manifold" (Mao et al., PNAS 2024, [arXiv:2305.01604](https://arxiv.org/abs/2305.01604)),
-with the controls a sceptic would ask for. It trains 96 small networks on CIFAR-10 on a laptop,
+with additional controls. It trains 96 small networks on CIFAR-10 on a laptop,
 embeds their predictions with InPCA, and reports what matched the paper and what did not.
 
 This work is not affiliated with the paper's authors. The full write-up is
@@ -12,26 +12,39 @@ written before training are in
 
 ## Result in one table
 
-Explained stress of the top three InPCA dimensions (the paper's measure of low dimensionality),
-1,440 checkpoints from 48 runs (MLP, AllCNN, ResNet, ViT; SGD and Adam; 6 seeds), train probe of
-2,000 images. Numbers are from `results/summary.json`, produced by `scripts/analyze.py`.
+Explained stress of the top three InPCA dimensions (the paper's Eq. 8), 1,440 checkpoints from 48
+runs (MLP, AllCNN, ResNet, ViT; SGD and Adam; 6 seeds), train probe of 2,000 images. Numbers are
+from `results/summary.json` and `results/reanalysis.json`. Intervals are 95% bootstrap intervals
+over runs within each architecture x optimiser cell.
 
-| | All 1,440 checkpoints (pre-registered) | Post hoc: without the 6% farther than 2 from the truth |
+| | All 1,440 checkpoints (pre-registered) | Post hoc: without the 88 farther than 2 from the truth |
 |---|---|---|
 | Paper, CIFAR-10 train, 151,407 models | 0.76 | |
-| Trained networks, this study | 0.574, 95% CI [0.546, 0.715] | 0.851, 95% CI [0.836, 0.867] |
-| Control: class entries of every prediction randomly permuted | 0.747 | 0.734 |
-| Control: only the true-class probability kept | 0.740 | 0.922 |
+| Trained networks, this study | 0.574 [0.564, 0.684] | 0.851 [0.844, 0.856] |
 | Control: 48 independent random walks with matched entropy | 0.357 | 0.389 |
+| Control: probe images shuffled within class, separately per run | 0.589 | 0.852 |
+| Control: only the true-class probability kept | 0.740 | 0.922 |
+| Control: class entries of every prediction randomly permuted | 0.747 | 0.734 |
 | Control: one random walk alone | 0.899 | 0.906 |
 
-In words: by the rules written before training, the low-dimensionality number is not reproduced.
-It is reproduced after dropping a small set of early checkpoints whose eval-mode batch-norm
-predictions explode, and shuffled predictions that share nothing but confidence score about as
-high as the trained networks in three dimensions (the trained networks pull ahead only from about
-25 dimensions). The orderings the paper reports for trajectories do reproduce: a new seed,
-optimiser, learning rate or weight decay moves a trajectory less than a new architecture
-(0.118, 0.131, 0.102, 0.105 against 0.200 in mean Bhattacharyya distance at equal progress).
+In words:
+
+- The pre-registered analysis did not reach the paper's value. The shortfall is traced to 88
+  checkpoints at optimiser steps 1 to 27, almost all ResNet, whose eval-mode predictions (lagging
+  batch-norm running statistics) are far from everything else. This study records twelve
+  checkpoints per run in that window; the authors' schedule at the same batch size records step 1
+  and then step 63. With those checkpoints excluded by a fixed rule, chosen after seeing the data,
+  the value is above the paper's. The two sets are not comparable with the paper's in either
+  direction, so the claim is neither refuted nor confirmed at this scale.
+- The method does not give a high value for unrelated trajectories (0.36 to 0.39).
+- Shuffling which images each run finds easy leaves the three-dimensional value unchanged but more
+  than doubles the distance between seeds (0.115 to 0.259). At 48 runs the agreement between
+  networks shows in the distances and beyond five dimensions, not in the three-dimensional number.
+- A new architecture moves a trajectory more than a new seed (0.200 against 0.118 in mean
+  Bhattacharyya distance at equal progress; ratio 1.69 [1.62, 1.77], permutation p at most
+  0.0001), as the paper reports. A new optimiser moves it slightly more than a new seed (ratio
+  1.13), not significantly among the runs that fit the training set (p = 0.07). Learning-rate and
+  weight-decay comparisons have 2 seeds and are provisional. The ViT runs are under-trained.
 
 ![Controls](https://raw.githubusercontent.com/rkparikh77/repro-training-manifold/main/figures/fig3_controls.png)
 
@@ -54,10 +67,11 @@ seconds, without training anything.
 ```
 git clone https://github.com/rkparikh77/repro-training-manifold && cd repro-training-manifold
 python -m venv .venv && .venv/bin/pip install -e ".[test,train]"
-.venv/bin/python -m pytest -q                                   # 28 tests
+.venv/bin/python -m pytest -q                                   # 39 tests
 
 PYTHONPATH=src python scripts/train.py --grid all               # about 50 to 100 min on an Apple Silicon GPU
 PYTHONPATH=src:scripts python scripts/analyze.py                # about 13 min, writes results/summary.json
+PYTHONPATH=src python scripts/reanalyze.py                      # about 30 min, committed results/ only: intervals, exclusions, tests
 PYTHONPATH=src python scripts/plot.py                           # redraws figures/ from results/
 ```
 
@@ -89,16 +103,21 @@ The analysis functions alone need only numpy and scipy (`pip install -e .`).
 - Small scale: 10,000 training images, 30 epochs, networks of 0.12M to 3.8M parameters, 2,880
   checkpoints against the paper's 151,407. The ViT runs are under-trained (12 to 41% train error).
 - No augmentation, no ImageNet, no network-size comparison.
-- The post hoc analysis was chosen after seeing the data and is labelled as such everywhere.
+- The post hoc analysis was chosen after seeing the data and is labelled as such everywhere. Every
+  exclusion rule that was tried is listed in REPORT.md, section 3.2.
+- The bootstrap intervals show dependence on which runs are included; their coverage was not checked.
 - Learning-rate, weight-decay and shuffled-label results rest on 2 seeds.
 - Training on MPS is not bit-reproducible; the analysis is deterministic given saved predictions.
 
 ## Related work and credit
 
 - The paper and the authors' code: https://github.com/grasp-lyrl/low-dimensional-deepnets
-  (Apache-2.0). It was read to resolve details; no code was copied. It contains the full pipeline
-  and the paper's figures but, as far as I could see, no permuted-prediction controls, which are
-  what this repository adds.
+  (Apache-2.0). It was read to resolve details; no code was copied. Its distance, InPCA, explained
+  stress and projection functions were run on a small input to make a test fixture
+  (`tests/fixtures/authors_reference.npz`, numbers only), against which this implementation is
+  checked. The paper has its own analyses of why the manifold is low-dimensional (random-label
+  tasks, synthetic data, several initial points); the shuffled-prediction controls here are an
+  addition at small scale, not a replacement for them.
 - InPCA: Quinn, Clement, De Bernardis, Niemack, Sethna, "Visualizing probabilistic models and data
   with Intensive Principal Component Analysis", PNAS 2019. A small MNIST reproduction of that
   paper's Figure 3 exists at https://github.com/norahty/inpca-mnist (found by search, not used).

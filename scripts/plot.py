@@ -20,6 +20,7 @@ COL = {"mlp": "#E69F00", "allcnn": "#0072B2", "resnet": "#009E73", "vit": "#CC79
 NAME = {"mlp": "MLP", "allcnn": "AllCNN", "resnet": "ResNet", "vit": "ViT"}
 MARK = {"sgdn": "o", "adam": "^"}
 S = json.load(open(f"{RES}/summary.json"))
+RA = json.load(open(f"{RES}/reanalysis.json"))            # review re-analysis: intervals within cell, control C-a4
 plt.rcParams.update({"font.size": 9, "axes.spines.top": False, "axes.spines.right": False, "savefig.dpi": 170})
 
 
@@ -95,24 +96,28 @@ def fig_spectrum():
 
 
 def fig_controls():
-    fig, (a, b) = plt.subplots(1, 2, figsize=(10.5, 5.2), gridspec_kw=dict(width_ratios=[1.5, 1]))
+    fig, (a, b) = plt.subplots(1, 2, figsize=(10.5, 5.7), gridspec_kw=dict(width_ratios=[1.5, 1]))
     tr, te, sd, nu = S["train"], S["test"], S["sensitivity_distance"], S["nulls"]
     ph = S["posthoc_without_models_farther_than_2_from_truth"]
+    ci = lambda key: RA["intervals"][key]["ci95_runs_within_cell"]
+    c4 = RA["variants"]["control_sample_identity_shuffled_per_run"]
     rows = [("paper: CIFAR-10 train, 151,407 models", 0.76, None, "0.75"),
             ("paper: CIFAR-10 test", 0.63, None, "0.75"),
-            ("ours: train probe, core grid (95% CI)", tr["es_core"]["3"], tr["es3_core_ci95"], "0.2"),
-            ("ours: test probe, core grid (95% CI)", te["es_core"]["3"], te["es3_core_ci95"], "0.2"),
+            ("ours: train probe, core grid (95% CI)", tr["es_core"]["3"], ci("train, pre-registered"), "0.2"),
+            ("ours: test probe, core grid (95% CI)", te["es_core"]["3"], ci("test, pre-registered"), "0.2"),
             ("ours: train probe, core + variants", tr["es_core_plus_variants"]["3"], None, "0.2"),
             ("train probe, half A", tr["halves"]["es3_a"], None, "0.45"),
             ("train probe, half B", tr["halves"]["es3_b"], None, "0.45"),
             ("shuffled labels, train probe (C-b)", S["shuffled_labels"]["es_train"]["3"], None, "#E69F00"),
-            ("wrong classes permuted (C-a2)", nu["wrong_classes_permuted"]["3"], None, "#0072B2"),
             ("independent random walks (C-a3)", nu["random_walks"]["3"], None, "#009E73"),
+            ("sample identity shuffled per run (C-a4)", c4["es_all"]["3"], None, "#56B4E9"),
+            ("wrong classes permuted (C-a2)", nu["wrong_classes_permuted"]["3"], None, "#0072B2"),
             ("all classes permuted (C-a1)", nu["class_permuted"]["3"], None, "#CC79A7"),
-            ("post hoc: train probe, far models dropped (95% CI)", ph["es_train"]["3"], ph["es3_train_ci95"], "0.2"),
-            ("post hoc: all classes permuted", ph["nulls"]["class_permuted"]["3"], None, "#CC79A7"),
-            ("post hoc: wrong classes permuted", ph["nulls"]["wrong_classes_permuted"]["3"], None, "#0072B2"),
+            ("post hoc: train probe, far models dropped (95% CI)", ph["es_train"]["3"], ci("train, post hoc d_truth <= 2"), "0.2"),
             ("post hoc: independent random walks", ph["nulls"]["random_walks"]["3"], None, "#009E73"),
+            ("post hoc: sample identity shuffled per run", c4["es_without_d_truth_above_2"]["3"], None, "#56B4E9"),
+            ("post hoc: wrong classes permuted", ph["nulls"]["wrong_classes_permuted"]["3"], None, "#0072B2"),
+            ("post hoc: all classes permuted", ph["nulls"]["class_permuted"]["3"], None, "#CC79A7"),
             ("distance: symmetrised KL", sd["skl"]["es"]["3"], None, "0.6"),
             ("distance: mean per-sample Hellinger", sd["hellinger_mean"]["es"]["3"], None, "0.6"),
             ("distance: Euclidean on probabilities", sd["euclidean"]["es"]["3"], None, "0.6"),

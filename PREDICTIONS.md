@@ -138,3 +138,19 @@ three step-based exclusions (0.775, 0.877, 0.890); all exclusion variants comput
 one table, none is promoted. Bootstrap intervals resample runs within each architecture x optimiser
 cell (the design is a fixed 4 x 2 factorial); the unstratified interval and a seed-block interval
 are reported beside it.
+
+### Outcome of the review addendum (2026-12-07; `results/reanalysis.json`)
+
+| # | Result | Outcome |
+|---|---|---|
+| C-a4, subset without models farther than 2 from the truth | 0.852 against 0.851 for the real predictions | prediction of a fall of at least 0.10 **refuted** |
+| C-a4, all 1,440 models | 0.589 against 0.574 | within 0.05: correct |
+
+C-a4 does change the distances (same configuration, other seed, same step: 0.115 real, 0.259
+shuffled) and the explained stress from five dimensions on (0.935 against 0.896 at ten). The
+three-dimensional number does not respond to it. See `REPORT.md`, section 3.3.
+
+Intervals as fixed above: pre-registered ES3 0.574 [0.564, 0.684] within cell, [0.542, 0.732]
+unstratified, [0.568, 0.681] by seed block; post hoc 0.851 [0.844, 0.856]. The verdict wording in
+`REPORT.md` for claim 1 is "inconclusive at this scale": the first Outcome section above records
+the pre-registered rules as written and is not changed.

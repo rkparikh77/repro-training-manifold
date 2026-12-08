@@ -1,0 +1,269 @@
+{
+ "exclusions": {
+  "none (pre-registered)": {
+   "models": 1440,
+   "es3_train": 0.574264040323827,
+   "es3_test": 0.52135374892328
+  },
+  "d_truth <= 5": {
+   "models": 1393,
+   "es3_train": 0.8190281053403381,
+   "es3_test": 0.7174524499219763
+  },
+  "d_truth <= 3": {
+   "models": 1376,
+   "es3_train": 0.8456523949942175,
+   "es3_test": 0.7392903878722145
+  },
+  "d_truth <= 2 (the named post hoc rule)": {
+   "models": 1352,
+   "es3_train": 0.8513667843200835,
+   "es3_test": 0.7368664346227402
+  },
+  "d_truth <= 1.5": {
+   "models": 1247,
+   "es3_train": 0.877388567065096,
+   "es3_test": 0.7736246505640818
+  },
+  "steps 2 to 12 dropped (before the first quarter epoch here)": {
+   "models": 1104,
+   "es3_train": 0.7748752581805987,
+   "es3_test": 0.6425201524238433
+  },
+  "steps 2 to 25 dropped": {
+   "models": 960,
+   "es3_train": 0.8771505885058624,
+   "es3_test": 0.7618130520288424
+  },
+  "steps 2 to 62 dropped (authors' batch-200 schedule records 0, 1, 63, ...)": {
+   "models": 768,
+   "es3_train": 0.889868242735067,
+   "es3_test": 0.7748060200498251
+  },
+  "runs with final train error >= 10% dropped (as in the authors' project(); here exactly the 12 ViT runs)": {
+   "models": 1080,
+   "es3_train": 0.5665166063452094,
+   "es3_test": 0.516105028467365
+  },
+  "no ResNet runs": {
+   "models": 1080,
+   "es3_train": 0.8221974025504357,
+   "es3_test": 0.7174647003043579
+  }
+ },
+ "intervals": {
+  "train, pre-registered": {
+   "es3": 0.574264040323827,
+   "models": 1440,
+   "ci95_runs_within_cell": [
+    0.5643292385449915,
+    0.6843424006945521
+   ],
+   "ci95_runs_unstratified": [
+    0.542142091330513,
+    0.7316547718101263
+   ],
+   "ci95_seed_blocks": [
+    0.567637875286213,
+    0.681072011980545
+   ],
+   "leave_one_run_out": [
+    0.5699700844957982,
+    0.6334793237405177
+   ]
+  },
+  "train, post hoc d_truth <= 2": {
+   "es3": 0.8513667843200835,
+   "models": 1352,
+   "ci95_runs_within_cell": [
+    0.8441013809011547,
+    0.8558537636637689
+   ],
+   "ci95_runs_unstratified": [
+    0.8352258763308726,
+    0.8654250433480144
+   ],
+   "ci95_seed_blocks": [
+    0.8426201682205119,
+    0.8536299874792317
+   ],
+   "leave_one_run_out": [
+    0.8491222322704701,
+    0.8543056135269516
+   ]
+  },
+  "test, pre-registered": {
+   "es3": 0.52135374892328,
+   "models": 1440,
+   "ci95_runs_within_cell": [
+    0.5143168903565088,
+    0.6300080371912762
+   ],
+   "ci95_runs_unstratified": [
+    0.5077393775438835,
+    0.64938889098669
+   ],
+   "ci95_seed_blocks": [
+    0.5128773085878575,
+    0.6255906048007562
+   ],
+   "leave_one_run_out": [
+    0.5179890764040714,
+    0.5593936885813627
+   ]
+  },
+  "test, post hoc d_truth <= 2": {
+   "es3": 0.7368664346227402,
+   "models": 1352,
+   "ci95_runs_within_cell": [
+    0.7203524776270582,
+    0.7422945088054357
+   ],
+   "ci95_runs_unstratified": [
+    0.710482212210002,
+    0.7628145651357952
+   ],
+   "ci95_seed_blocks": [
+    0.7163358682459766,
+    0.7414626651203009
+   ],
+   "leave_one_run_out": [
+    0.7334820068163257,
+    0.7432621192310133
+   ]
+  }
+ },
+ "ordering": {
+  "all 48 core runs": {
+   "runs": 48,
+   "seed": 0.11832826431095154,
+   "optimiser": 0.13394870555636576,
+   "architecture": 0.20036306002072304,
+   "optimiser_over_seed": {
+    "ratio": 1.1320093836952234,
+    "ci95_seed_blocks": [
+     1.0907902539475751,
+     1.1605107939893542
+    ],
+    "permutation_p_one_sided": 0.00029997000299970003
+   },
+   "architecture_over_seed": {
+    "ratio": 1.6932814926972524,
+    "ci95_seed_blocks": [
+     1.6243488628243765,
+     1.7709289099238141
+    ],
+    "permutation_p_one_sided": 9.999000099990002e-05
+   }
+  },
+  "runs ending below 5% train error": {
+   "runs": 30,
+   "seed": 0.1537969858103182,
+   "optimiser": 0.17267201588167788,
+   "architecture": 0.22867122524267433,
+   "optimiser_over_seed": {
+    "ratio": 1.122726918033613,
+    "ci95_seed_blocks": [
+     1.0750473193398549,
+     1.164769479199113
+    ],
+    "permutation_p_one_sided": 0.0683931606839316
+   },
+   "architecture_over_seed": {
+    "ratio": 1.4868381460004716,
+    "ci95_seed_blocks": [
+     1.419543964103761,
+     1.549682157274178
+    ],
+    "permutation_p_one_sided": 9.999000099990002e-05
+   }
+  },
+  "without ViT": {
+   "runs": 36,
+   "seed": 0.1374944786024195,
+   "optimiser": 0.1573036801593893,
+   "architecture": 0.213669800627336,
+   "optimiser_over_seed": {
+    "ratio": 1.1440727057429725,
+    "ci95_seed_blocks": [
+     1.0963321159270252,
+     1.1785357077081688
+    ],
+    "permutation_p_one_sided": 9.999000099990002e-05
+   },
+   "architecture_over_seed": {
+    "ratio": 1.5540245891995843,
+    "ci95_seed_blocks": [
+     1.4814252435556323,
+     1.6213173018742277
+    ],
+    "permutation_p_one_sided": 9.999000099990002e-05
+   }
+  }
+ },
+ "variants": {
+  "real": {
+   "es_all": {
+    "1": 0.21160625838107516,
+    "3": 0.574264040323827,
+    "5": 0.7275672825080282,
+    "10": 0.8469662968470254,
+    "25": 0.9443868119644251,
+    "50": 0.9794159356403958
+   },
+   "es_without_d_truth_above_2": {
+    "1": 0.751270220981794,
+    "3": 0.8513667843200843,
+    "5": 0.8918413586369558,
+    "10": 0.9349051900197687,
+    "25": 0.9737010593855484,
+    "50": 0.9844634575246197
+   },
+   "largest_distance": 68.62971496582031,
+   "mean_distance_same_step_other_run": 0.21061768778390508,
+   "mean_distance_same_step_same_config_other_seed": 0.1154655751367936
+  },
+  "authors_numeric_convention": {
+   "es_all": {
+    "1": 0.20529756543314404,
+    "3": 0.5669049054737503,
+    "5": 0.7232630789640451,
+    "10": 0.8456845979280467,
+    "25": 0.9452442555982202,
+    "50": 0.9800892076272739
+   },
+   "es_without_d_truth_above_2": {
+    "1": 0.7512702208651972,
+    "3": 0.8513667841885821,
+    "5": 0.8918413585529541,
+    "10": 0.9349051899924646,
+    "25": 0.9737010593337267,
+    "50": 0.9844634574664165
+   },
+   "largest_distance": 73.46298217773438,
+   "mean_distance_same_step_other_run": 0.21061768789910187,
+   "mean_distance_same_step_same_config_other_seed": 0.1154655752415639
+  },
+  "control_sample_identity_shuffled_per_run": {
+   "es_all": {
+    "1": 0.21769414230649475,
+    "3": 0.5886595392868496,
+    "5": 0.7430434766788492,
+    "10": 0.86285206726819,
+    "25": 0.9410477889738348,
+    "50": 0.9654983332559574
+   },
+   "es_without_d_truth_above_2": {
+    "1": 0.7934816551560382,
+    "3": 0.8520406687857569,
+    "5": 0.8706486932821662,
+    "10": 0.896164212023142,
+    "25": 0.9308664482324628,
+    "50": 0.9608940427708644
+   },
+   "largest_distance": 68.66278839111328,
+   "mean_distance_same_step_other_run": 0.30680556495817507,
+   "mean_distance_same_step_same_config_other_seed": 0.2588116213226784
+  }
+ }
+}

@@ -76,8 +76,9 @@ positive spectrum. Test: `test_explained_stress_equals_frobenius_definition`.
 **Equidistant points have no low-dimensional structure.** If $D=\delta(\mathbf 1\mathbf 1^\top-I)$
 then $LDL=-\delta L$ (because $L\mathbf 1=0$ and $L^2=L$), so $W=\tfrac{\delta}{2}L$: $m-1$
 eigenvalues equal to $\delta/2$ and one zero. Explained stress in $d$ dimensions is
-$1-\sqrt{(m-1-d)/(m-1)}$, about $d/(2m)$. This is the answer the method gives for unrelated
-models (control C-a1). Test: `test_equidistant_points_have_no_low_dimensional_embedding`.
+$1-\sqrt{(m-1-d)/(m-1)}$, about $d/(2m)$. This is the answer the method gives for mutually
+equidistant models. (Before training I expected control C-a1 to behave like this; it did not,
+because that control keeps every model's confidence on every image. See `REPORT.md`, section 3.3.) Test: `test_equidistant_points_have_no_low_dimensional_embedding`.
 
 **A single random walk looks low-dimensional.** For a random walk with $T$ steps in a space of
 dimension much larger than $T$, the centred Gram matrix has eigenvalues proportional to

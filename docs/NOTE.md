@@ -1,6 +1,6 @@
-# Technical note: does a high explained stress show a shared training manifold?
+# Technical note: a small-scale look at explained stress and the shared training manifold
 
-2026-12-07. Short version of `REPORT.md`; all numbers come from `results/summary.json`.
+2026-12-07. Short version of `REPORT.md`; numbers come from `results/summary.json` and `results/reanalysis.json`.
 
 ## Question
 
@@ -8,8 +8,8 @@ Mao et al. (PNAS 2024) represent every checkpoint of a network by its predicted 
 fixed set of samples, measure Bhattacharyya distances between checkpoints, embed them with InPCA and
 find that three dimensions explain 0.76 of the "stress" for 151,407 checkpoints of very different
 networks on CIFAR-10. They conclude that training explores the same low-dimensional manifold.
-Two questions at laptop scale: does the number reproduce, and how high is it for data with no
-shared structure?
+Two questions at laptop scale: does the number reproduce, and which kinds of structure does it
+respond to?
 
 ## Method
 
@@ -24,65 +24,80 @@ shared structure?
 - Controls built from the same 1,440 core checkpoints: (a1) permute the class entries of every
   probability vector independently; (a2) keep the true-class probability and permute the other
   nine; (a3) replace the runs by 48 independent random walks in logit space with the same mean
-  entropy at every checkpoint.
+  entropy at every checkpoint; (a4, added in review) shuffle the probe images within each
+  class, with one shuffle per run applied to all its checkpoints.
 - Hypotheses and thresholds were committed before training (`PREDICTIONS.md`).
-- Intervals: percentile bootstrap over runs (200 resamples) for explained stress, over seeds (1,000
-  resamples) for trajectory distances.
+- Intervals: percentile bootstrap over runs within architecture x optimiser cell for explained
+  stress, over seed blocks for trajectory distances (1,000 resamples each); permutation tests for
+  the ordering of trajectory distances.
 
 ## Results
 
-Explained stress of the top three dimensions (ES3), train probe:
+Explained stress of the top three dimensions (ES3), train probe. Intervals: bootstrap over runs
+within architecture x optimiser cell, 1,000 resamples (`results/reanalysis.json`).
 
 | Data | ES3 |
 |---|---|
-| Trained networks, all 1,440 checkpoints (pre-registered) | 0.574 [0.546, 0.715] |
-| Trained networks without the 88 checkpoints farther than 2 from the truth (post hoc) | 0.851 [0.836, 0.867] |
-| a1, all classes permuted | 0.747 (0.734 on the post hoc subset) |
+| Trained networks, all 1,440 checkpoints (pre-registered) | 0.574 [0.564, 0.684] |
+| Trained networks without the 88 checkpoints farther than 2 from the truth (post hoc) | 0.851 [0.844, 0.856] |
+| a3, independent random walks | 0.357 (0.389 on the post hoc subset) |
+| a4, probe images shuffled within class per run (added in review) | 0.589 (0.852) |
 | a2, true-class probability kept | 0.740 (0.922) |
-| a3, independent random walks | 0.357 (0.389) |
+| a1, all classes permuted | 0.747 (0.734) |
 | one random walk | 0.899 (theory 0.917) |
-| shuffled-label networks | 0.688 |
-| test probe | 0.521 [0.508, 0.647]; post hoc 0.737 [0.709, 0.762] |
+| shuffled-label networks (2 seeds) | 0.688 |
+| test probe | 0.521 [0.514, 0.630]; post hoc 0.737 [0.720, 0.742] |
 
-1. The pre-registered value is below the paper's 0.76 even though the set is 100 times smaller.
-   The cause is 6% of checkpoints, mostly ResNets in the first 20 SGD steps, whose eval-mode
-   predictions are confidently wrong (loss up to 130) because batch-norm running statistics lag;
-   train-mode predictions at the same steps are normal (`logs/diagnose_batchnorm.txt`). The
-   Bhattacharyya distance is unbounded and these points dominate. Without them the value is 0.85.
-2. The measure is high for structureless data. Independent permutation of class entries gives 0.75;
-   keeping only the true-class probability gives 0.92 on the cleaned set, more than the trained
-   networks. A set of models that differ mainly in how confident they are on each sample is already
-   "low-dimensional" by this measure. This holds at three and at ten dimensions; at 25 and 50
-   dimensions the trained networks of the cleaned set are explained better (0.974 and 0.984) than
-   a1 (0.768, 0.798) and a2 (0.946, 0.950).
-3. Independent trajectories are different: 48 unrelated random walks give 0.36 to 0.39, although
-   each walk alone gives 0.90. So the trained networks do share something that unrelated smooth
-   trajectories do not, and control a2 says that what they share can be as simple as the order in
-   which samples are learnt.
-4. The result does not depend on the probe: two disjoint halves give 0.575 and 0.573, and 300
+1. The pre-registered value is below the paper's 0.76. The cause is 88 checkpoints (6%) at
+   optimiser steps 1 to 27, almost all ResNet, whose eval-mode predictions are confidently wrong
+   (loss up to 186 in the diagnostic run) because batch-norm running statistics lag; train-mode
+   predictions at the same steps are normal (`logs/diagnose_batchnorm.txt`, one run). The
+   Bhattacharyya distance is unbounded and these points dominate. This study records twelve
+   checkpoints per run in that window; the authors' released schedule at batch size 200 records
+   step 1 and then step 63. Every exclusion rule tried (five thresholds and step ranges that remove
+   these checkpoints) gives 0.78 to 0.89; the named rule gives 0.85. The authors' numeric
+   convention (float32, `-log(0)` set to 100) gives 0.567 instead of 0.574, so it is not the cause.
+2. The method does not manufacture a high value: 48 unrelated random walks give 0.36 to 0.39,
+   although each walk alone gives 0.90.
+3. Controls a1 and a2 keep each model's confidence on each image, which is the structure the
+   paper's Discussion proposes as the cause (the same easy images are fitted first). Their high
+   values are what that explanation predicts; my predictions for them were wrong.
+4. Control a4 removes that structure (each run keeps its own trajectory, but runs no longer agree
+   on which images are easy). ES3 does not move (0.852 against 0.851; I had predicted a fall of at
+   least 0.10). The distances do: seeds of one configuration are 0.115 apart at the same step and
+   0.259 apart under a4, and from five dimensions on the trained networks are explained better
+   (0.935 against 0.896 at ten). So at 48 runs the agreement between networks is real but ES3 is
+   not the quantity that shows it; ES3 is accounted for by a common start, a common end and
+   similar distributions of per-image confidence.
+5. The result does not depend on the probe: two disjoint halves give 0.575 and 0.573, and 300
    samples are enough.
-5. Trajectories at equal progress: a new seed moves a trajectory by 0.118 [0.111, 0.126], a new
-   optimiser by 0.131 [0.117, 0.143], a new architecture by 0.200 [0.186, 0.216]; the ignorance to
-   truth distance is 1.151. This ordering matches the paper. But a run is also 0.198 [0.191, 0.204]
+6. Trajectories at equal progress (pairs with the same seed left out): a new seed moves a
+   trajectory by 0.118, a new optimiser by 0.134, a new architecture by 0.200; the ignorance to
+   truth distance is 1.151. Architecture over seed is 1.69 [1.62, 1.77] (permutation p at most
+   0.0001; 1.49 among the 30 runs that fit the training set). Optimiser over seed is
+   1.13 [1.09, 1.16], and not significant among the runs that fit (p = 0.07). A run is also 0.198
    from the geodesic, the same as from a run of another architecture, which my prediction (less
-   than half) did not expect.
+   than half) did not expect; the paper also reports that the geodesic is far from all trajectories.
 
 ## Limitations
 
-- One dataset, small networks, 30 epochs, no augmentation; ViTs end at 12 to 41% train error.
+- One dataset, small networks, 30 epochs, no augmentation; ViTs end at 12 to 41% train error, so
+  nothing here speaks about ViTs that fit the data.
 - The exclusion in result 1 was chosen after seeing the data. The threshold (2) is the paper's own
-  definition of "away from the main manifold", but the decision to apply it is post hoc.
-- The bootstrap interval for the pre-registered value is biased upward (the point estimate is near
-  its lower end), because resampling runs can leave out the few runs that carry the outliers.
-- Why control a1 scores high is explained only by an argument, not by a derivation.
-- Learning-rate and weight-decay comparisons use 2 seeds.
+  description of models away from the main manifold, but the paper keeps those models in its 0.76.
+- Neither of our two numbers is like for like with the paper's: one contains a kind of checkpoint
+  most of the paper's runs do not record, the other has 100 times fewer models and no distant ones.
+- Bootstrap intervals show dependence on the set of runs; coverage was not verified. Six seeds per
+  cell; learning-rate, weight-decay and shuffled-label results use 2 seeds.
+- The batch-norm diagnostic is one run.
 
 ## What a reader should not conclude
 
 - That the paper is wrong: its regime (full training, 151,407 models) is not tested here.
 - That the paper is confirmed: the pre-registered number missed.
-- That InPCA is at fault: InPCA is an exact embedding (tested). The open question is what the
-  three-dimensional explained stress is evidence for, and that needs a null model next to it.
+- That InPCA or explained stress is at fault: InPCA is an exact embedding (tested, also against
+  the authors' functions), and unrelated trajectories score low.
+- That the networks do not share structure: they do, measurably, in the distances.
 
 ## Reproduce
 
@@ -90,5 +105,6 @@ Explained stress of the top three dimensions (ES3), train probe:
 python -m pytest -q
 PYTHONPATH=src python scripts/train.py --grid all
 PYTHONPATH=src:scripts python scripts/analyze.py
+PYTHONPATH=src python scripts/reanalyze.py
 PYTHONPATH=src python scripts/plot.py
 ```
